@@ -5,8 +5,12 @@
 | File | What it does |
 |---|---|
 | `migrations/20261206120000_core_schema.sql` | PostGIS, enums (match `packages/shared/src/DomainConstants.ts`), `profiles` (auto-created on sign-up), `zones`, `services` + `rate_card` (per city tier, integer paise), `homes`, `pros` (applications), `cases`. Row Level Security on every table, per-column write grants. |
-| `seed.sql` | Local only: one pilot zone and the plan's Quick Fix + diagnosis rate card (sections 8.1, 8.2). |
-| `tests/database/access_rules.test.sql` | 24 checks proving who can read and write what. |
+| `migrations/20261207100000_bookings.sql` | `book_case` / `cancel_case`: the server prices every item from the rate card and enforces slot, minimum-order and open-booking limits. |
+| `migrations/20261208100000_live_matching.sql` | `jobs` + `job_offers`: alerts the nearest online pros, 45 s to accept, first accept wins, start code, job steps. |
+| `migrations/20261209100000_launch_catalog.sql` | Real data every project needs: the pilot zone and the plan's Quick Fix + diagnosis rate card (sections 8.1, 8.2). Safe to re-run; never overwrites changed prices. |
+| `seed.sql` | Local only: fake SMS outbox, two test pros, "book now" at any hour. |
+| `dev-only/DevSmsInbox.sql` | Hosted **dev** project only: the same fake SMS outbox, run by hand (never through `db push`). |
+| `tests/database/*.test.sql` | 66 checks: access rules, bookings, matching. |
 | `config.jsonc` | Local stack. Phone OTP login on, with fixed **test OTPs** for `+91 99999 00001` to `00005` (OTP `123456`). No SMS is sent locally. |
 
 Access rules in one line each:
@@ -38,12 +42,27 @@ The apps use local Supabase through `apps/customer/.env.local` and `apps/pro/.en
 
 1. Sign up at supabase.com with your own email; turn on 2-factor login.
 2. Create two projects in the **Mumbai (ap-south-1)** region: `fixzeo-dev` and `fixzeo-prod`.
+   Start with `fixzeo-dev` only; create prod when you are close to launch.
 3. Store database passwords and keys in a password manager.
-4. Link and push the schema: `npx supabase link --project-ref <ref>` then `npx supabase db push`.
-5. In the dashboard: Authentication → Sign In / Providers → turn on Phone. Real SMS needs MSG91 with an
-   approved DLT template, connected through the Send SMS hook (next backend step). Until then,
-   add your own number under "Test phone numbers" there for testing.
-6. Put the project URL and publishable key in each app's `.env.local` (never the secret key).
+4. From the repo root, sign the CLI in, link the project and push every migration
+   (each command asks for what it needs; type the database password yourself):
+   ```powershell
+   npx supabase login
+   npx supabase link --project-ref <ref>
+   npx supabase db push
+   ```
+   `db push` runs the migrations only, never `seed.sql`, so no test data reaches the project.
+5. Phone sign-in. Supabase only turns Phone on once something sends the codes. Real SMS needs MSG91
+   with an approved DLT template, connected through the Send SMS hook (next backend step).
+   **Dev project only**, until then: run `npx supabase db query --remote --file supabase/dev-only/DevSmsInbox.sql`,
+   add a Send SMS hook (Authentication → Auth Hooks → Postgres → `private.dev_send_sms`), then turn on
+   Phone under Authentication → Sign In / Providers. Any number can then sign in; read its code in the
+   SQL editor with `select phone, otp from private.dev_sms_outbox order by id desc limit 5;`.
+   Never do this on the prod project.
+6. Put the project URL and publishable key in each app's `.env.local` (never the secret key):
+   `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `.env.example`).
+7. A hosted project has no pros yet. To try live matching, sign up in the Pro app, then in the
+   SQL editor set that row in `public.pros` to `status = 'active'`.
 
 Never copy the `test_otp` list to a hosted project's live settings. The old project from the
 previous codebase is not recoverable and must not be reused.
