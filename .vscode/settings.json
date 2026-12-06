@@ -1,0 +1,14 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "files.eol": "\n",
+  "terminal.integrated.env.windows": {
+    "PATH": "C:\\dev\\tools\\node22;${env:PATH}"
+  },
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/.expo": true,
+    "**/.next": true
+  }
+}
