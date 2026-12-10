@@ -52,12 +52,22 @@ The apps use local Supabase through `apps/customer/.env.local` and `apps/pro/.en
    npx supabase db push
    ```
    `db push` runs the migrations only, never `seed.sql`, so no test data reaches the project.
-5. Phone sign-in. Supabase only turns Phone on once something sends the codes. Real SMS needs MSG91
-   with an approved DLT template, connected through the Send SMS hook (next backend step).
-   **Dev project only**, until then: run `npx supabase db query --remote --file supabase/dev-only/DevSmsInbox.sql`,
-   add a Send SMS hook (Authentication → Auth Hooks → Postgres → `private.dev_send_sms`), then turn on
-   Phone under Authentication → Sign In / Providers. Any number can then sign in; read its code in the
-   SQL editor with `select phone, otp from private.dev_sms_outbox order by id desc limit 5;`.
+5. Phone sign-in with **Twilio Verify** (real SMS; Twilio creates, sends and checks the code, with
+   its own pre-approved message, so no DLT template of ours is needed):
+   1. In the Twilio Console: Verify → Services → Create a service named `Fixzeo`, code length **6**,
+      SMS channel on. Copy its Service SID (`VA…`), and your Account SID (`AC…`) and Auth Token.
+      A trial account only texts numbers you verified in Twilio; upgrade before real users.
+      Turn on Verify Fraud Guard, and under Geo permissions allow only India (+91).
+   2. In Supabase: Authentication → Auth Hooks → if a Send SMS hook exists, disable it (a hook
+      replaces the provider).
+   3. Authentication → Sign In / Providers → Phone: enable, SMS provider **Twilio Verify**, paste the
+      three values, save. Type the Auth Token yourself; never commit it or paste it into chat.
+   4. Sign in from an app with a real phone to check a code arrives.
+
+   **Before Twilio is set up (dev project only):** a fake SMS outbox can stand in. Run
+   `npx supabase db query --remote --file supabase/dev-only/DevSmsInbox.sql`, add a Send SMS hook
+   (Authentication → Auth Hooks → Postgres → `private.dev_send_sms`), then turn on Phone. Any number
+   can then sign in; read its code with `select phone, otp from private.dev_sms_outbox order by id desc limit 5;`.
    Never do this on the prod project.
 6. Put the project URL and publishable key in each app's `.env.local` (never the secret key):
    `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `.env.example`).

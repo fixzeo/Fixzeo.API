@@ -1,7 +1,7 @@
 -- DEV PROJECT ONLY (fixzeo-dev). Never run this on fixzeo-prod.
 -- It is deliberately outside migrations/ so `supabase db push` never ships it.
 --
--- Until MSG91 is live, the Send SMS auth hook calls private.dev_send_sms, which stores each
+-- Until Twilio Verify is set up, the Send SMS auth hook calls private.dev_send_sms, which stores each
 -- sign-in code here instead of texting it. Any phone number can sign in; read its code with:
 --   select phone, otp, created_at from private.dev_sms_outbox order by id desc limit 5;
 --
