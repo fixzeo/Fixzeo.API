@@ -8,6 +8,7 @@
 | `migrations/20261207100000_bookings.sql` | `book_case` / `cancel_case`: the server prices every item from the rate card and enforces slot, minimum-order and open-booking limits. |
 | `migrations/20261208100000_live_matching.sql` | `jobs` + `job_offers`: alerts the nearest online pros, 45 s to accept, first accept wins, start code, job steps. |
 | `migrations/20261209100000_launch_catalog.sql` | Real data every project needs: the pilot zone and the plan's Quick Fix + diagnosis rate card (sections 8.1, 8.2). Safe to re-run; never overwrites changed prices. |
+| `migrations/20261212120000_pro_verification.sql` (+ `…130000` fix) | Four checks per pro (ID, selfie, background, skill), the private `pro-photos` bucket, and the rule that staff can make a pro active only when all four have passed. The approved selfie is the photo customers see. |
 | `seed.sql` | Local only: fake SMS outbox, two test pros, "book now" at any hour. |
 | `dev-only/DevSmsInbox.sql` | Hosted **dev** project only: the same fake SMS outbox, run by hand (never through `db push`). |
 | `tests/database/*.test.sql` | 66 checks: access rules, bookings, matching. |
@@ -25,13 +26,13 @@ Access rules in one line each:
 Needs Docker Desktop running. From the repo root:
 
 ```powershell
-npx supabase start -x realtime,storage-api,imgproxy,logflare,vector,edge-runtime,studio,postgres-meta,mailpit,supavisor
+npx supabase start -x realtime,imgproxy,logflare,vector,edge-runtime,studio,postgres-meta,mailpit,supavisor
 npx supabase test db      # run the access-rule tests
 npx supabase db reset     # rebuild from migrations + seed after changing a migration
 npx supabase stop
 ```
 
-The `-x` list skips services not used yet, so the stack fits in the 4 GB WSL memory limit
+Storage stays on: pro verification photos live in the private `pro-photos` bucket. The `-x` list skips services not used yet, so the stack fits in the 4 GB WSL memory limit
 (the full stack crashed Docker on this machine). Drop `studio,postgres-meta` from the list to get the
 table viewer at http://127.0.0.1:54323 if you have memory to spare.
 
