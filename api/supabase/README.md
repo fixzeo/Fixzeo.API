@@ -9,6 +9,7 @@
 | `migrations/20261208100000_live_matching.sql` | `jobs` + `job_offers`: alerts the nearest online pros, 45 s to accept, first accept wins, start code, job steps. |
 | `migrations/20261209100000_launch_catalog.sql` | Real data every project needs: the pilot zone and the plan's Quick Fix + diagnosis rate card (sections 8.1, 8.2). Safe to re-run; never overwrites changed prices. |
 | `migrations/20261212120000_pro_verification.sql` (+ `…130000` fix) | Four checks per pro (ID, selfie, background, skill), the private `pro-photos` bucket, and the rule that staff can make a pro active only when all four have passed. The approved selfie is the photo customers see. |
+| `migrations/20261213120000_crews.sql` | Teams: a verified expert leads a team of other registered, verified Fixzeo experts (invited by phone; each accepts). On a booked job the leader can ask members to come along (up to 3; the leader stays responsible and is paid) or hand the job to one member while it is not yet on the way (the member gets the code and the payment, and can hand it back). Every request needs the member's yes. Partners count as busy for matching; customers see each partner's photo and Verified badge. |
 | `seed.sql` | Local only: fake SMS outbox, two test pros, "book now" at any hour. |
 | `dev-only/DevSmsInbox.sql` | Hosted **dev** project only: the same fake SMS outbox, run by hand (never through `db push`). |
 | `tests/database/*.test.sql` | 66 checks: access rules, bookings, matching. |
