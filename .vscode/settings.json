@@ -1,5 +1,4 @@
 {
-  "typescript.tsdk": "node_modules/typescript/lib",
   "files.eol": "\n",
   "terminal.integrated.env.windows": {
     "PATH": "C:\\dev\\tools\\node22;${env:PATH}"
