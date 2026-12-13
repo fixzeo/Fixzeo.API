@@ -6,7 +6,7 @@
 --   select phone, otp, created_at from private.dev_sms_outbox order by id desc limit 5;
 --
 -- Run once against the linked dev project:
---   npx supabase db query --remote --file supabase/dev-only/DevSmsInbox.sql
+--   (from the Fixzeo.Database folder) npx supabase db query --remote --file supabase/dev-only/DevSmsInbox.sql
 -- Then in the dashboard: Authentication -> Auth Hooks -> Send SMS -> Postgres function
 -- private.dev_send_sms. To remove it later: disable that hook, then
 --   drop function private.dev_send_sms(jsonb); drop table private.dev_sms_outbox;

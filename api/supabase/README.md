@@ -4,7 +4,7 @@
 
 | File | What it does |
 |---|---|
-| `migrations/20261206120000_core_schema.sql` | PostGIS, enums (match `packages/shared/src/DomainConstants.ts`), `profiles` (auto-created on sign-up), `zones`, `services` + `rate_card` (per city tier, integer paise), `homes`, `pros` (applications), `cases`. Row Level Security on every table, per-column write grants. |
+| `migrations/20261206120000_core_schema.sql` | PostGIS, enums (match `Fixzeo.Shared/shared/src/DomainConstants.ts`), `profiles` (auto-created on sign-up), `zones`, `services` + `rate_card` (per city tier, integer paise), `homes`, `pros` (applications), `cases`. Row Level Security on every table, per-column write grants. |
 | `migrations/20261207100000_bookings.sql` | `book_case` / `cancel_case`: the server prices every item from the rate card and enforces slot, minimum-order and open-booking limits. |
 | `migrations/20261208100000_live_matching.sql` | `jobs` + `job_offers`: alerts the nearest online pros, 45 s to accept, first accept wins, start code, job steps. |
 | `migrations/20261209100000_launch_catalog.sql` | Real data every project needs: the pilot zone and the plan's Quick Fix + diagnosis rate card (sections 8.1, 8.2). Safe to re-run; never overwrites changed prices. |
@@ -25,20 +25,20 @@ Access rules in one line each:
 
 ## Run it locally
 
-Needs Docker Desktop running. From the repo root:
+Needs Docker Desktop running. From the repo root (each script runs the Supabase CLI with `--workdir Fixzeo.Database`):
 
 ```powershell
-npx supabase start -x realtime,imgproxy,logflare,vector,edge-runtime,studio,postgres-meta,mailpit,supavisor
-npx supabase test db      # run the access-rule tests
-npx supabase db reset     # rebuild from migrations + seed after changing a migration
-npx supabase stop
+npm run db:start          # local stack, skipping services not used yet
+npm run db:test           # run the access-rule tests
+npm run db:reset          # rebuild from migrations + seed after changing a migration
+npm run db:stop
 ```
 
 Storage stays on: pro verification photos live in the private `pro-photos` bucket. The `-x` list skips services not used yet, so the stack fits in the 4 GB WSL memory limit
 (the full stack crashed Docker on this machine). Drop `studio,postgres-meta` from the list to get the
 table viewer at http://127.0.0.1:54323 if you have memory to spare.
 
-The apps use local Supabase through `apps/customer/.env.local` and `apps/pro/.env.local`
+The apps use local Supabase through `Fixzeo.UI/ui/.env.local` and `Fixzeo.Provider.UI/ui/.env.local`
 (git-ignored). Delete those two lines to go back to the in-memory dev login.
 
 ## Create the hosted projects (do this once, with YOUR own account)
@@ -47,7 +47,7 @@ The apps use local Supabase through `apps/customer/.env.local` and `apps/pro/.en
 2. Create two projects in the **Mumbai (ap-south-1)** region: `fixzeo-dev` and `fixzeo-prod`.
    Start with `fixzeo-dev` only; create prod when you are close to launch.
 3. Store database passwords and keys in a password manager.
-4. From the repo root, sign the CLI in, link the project and push every migration
+4. From the `Fixzeo.Database` folder (`cd Fixzeo.Database`), sign the CLI in, link the project and push every migration
    (each command asks for what it needs; type the database password yourself):
    ```powershell
    npx supabase login
@@ -68,7 +68,7 @@ The apps use local Supabase through `apps/customer/.env.local` and `apps/pro/.en
    4. Sign in from an app with a real phone to check a code arrives.
 
    **Before Twilio is set up (dev project only):** a fake SMS outbox can stand in. Run
-   `npx supabase db query --remote --file supabase/dev-only/DevSmsInbox.sql`, add a Send SMS hook
+   `npx supabase db query --remote --file supabase/dev-only/DevSmsInbox.sql` (from the `Fixzeo.Database` folder), add a Send SMS hook
    (Authentication → Auth Hooks → Postgres → `private.dev_send_sms`), then turn on Phone. Any number
    can then sign in; read its code with `select phone, otp from private.dev_sms_outbox order by id desc limit 5;`.
    Never do this on the prod project.

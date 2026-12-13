@@ -326,7 +326,7 @@
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
       // LOCAL ONLY: the CLI turns phone login on only when a provider is enabled. These are dummy
       // values and are never used: the Send SMS hook below replaces the provider. Hosted projects use
-      // Twilio Verify, set in the dashboard (see supabase/README.md); never put real keys here.
+      // Twilio Verify, set in the dashboard (see Fixzeo.Database/supabase/README.md); never put real keys here.
       "twilio": {
         "enabled": true,
         "account_sid": "local-dev-unused",
