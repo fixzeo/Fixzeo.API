@@ -51,7 +51,7 @@ select throws_ok(
 );
 select lives_ok(
   $$insert into public.homes (id, address_line, pincode)
-    values ('20000000-0000-0000-0000-00000000000a', 'Flat 101, Test Apartments', '411001')$$,
+    values ('20000000-0000-0000-0000-00000000000a', 'Flat 101, Test Apartments', '500001')$$,
   'A customer can add a home'
 );
 select is(
@@ -113,7 +113,7 @@ select throws_ok(
 );
 select throws_ok(
   $$insert into public.homes (owner_id, address_line, pincode)
-    values ('00000000-0000-0000-0000-00000000000a', 'Somewhere else 1', '411001')$$,
+    values ('00000000-0000-0000-0000-00000000000a', 'Somewhere else 1', '500001')$$,
   '42501', null, 'Nobody can add a home in someone else''s name'
 );
 

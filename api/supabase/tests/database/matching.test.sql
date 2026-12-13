@@ -15,13 +15,14 @@ insert into auth.users (id, phone, aud, role) values
   ('00000000-0000-0000-0000-0000000000e3', '919123400023', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000000e4', '919123400024', 'authenticated', 'authenticated');
 insert into public.homes (id, owner_id, address_line, pincode) values
-  ('20000000-0000-0000-0000-0000000000e0', '00000000-0000-0000-0000-0000000000e0', 'Flat 9, Matching Test', '411001');
+  ('20000000-0000-0000-0000-0000000000e0', '00000000-0000-0000-0000-0000000000e0', 'Flat 9, Matching Test', '500001');
 -- Four online plumbers with different levels, so the order is predictable (level 4 first).
-insert into public.pros (id, full_name, trades, status, level, is_online) values
-  ('00000000-0000-0000-0000-0000000000e1', 'Pro One', '{plumbing}', 'active', 4, true),
-  ('00000000-0000-0000-0000-0000000000e2', 'Pro Two', '{plumbing}', 'active', 3, true),
-  ('00000000-0000-0000-0000-0000000000e3', 'Pro Three', '{plumbing}', 'active', 2, true),
-  ('00000000-0000-0000-0000-0000000000e4', 'Pro Four', '{plumbing,electrical}', 'active', 1, true);
+-- "Now" jobs go only to pros whose app is open, so each was seen just now.
+insert into public.pros (id, full_name, trades, status, level, is_online, last_seen_at) values
+  ('00000000-0000-0000-0000-0000000000e1', 'Pro One', '{plumbing}', 'active', 4, true, now()),
+  ('00000000-0000-0000-0000-0000000000e2', 'Pro Two', '{plumbing}', 'active', 3, true, now()),
+  ('00000000-0000-0000-0000-0000000000e3', 'Pro Three', '{plumbing}', 'active', 2, true, now()),
+  ('00000000-0000-0000-0000-0000000000e4', 'Pro Four', '{plumbing,electrical}', 'active', 1, true, now());
 -- Nobody else may be online for these tests.
 update public.pros set is_online = false where id::text not like '00000000-0000-0000-0000-0000000000e_';
 
@@ -31,7 +32,7 @@ create function pg_temp.act_as(who text) returns void language sql as $$
 $$;
 create function pg_temp.taps(n int) returns jsonb language sql as $$
   select jsonb_build_array(jsonb_build_object(
-    'service_id', (select id from public.services where code = 'tap_repair'), 'quantity', n));
+    'service_id', (select id from public.services where code = 'pl_flush_repair'), 'quantity', n));
 $$;
 
 -- ---------------------------------------------------------------- customer books now
@@ -58,8 +59,8 @@ select is(
   'No start code before a pro accepts'
 );
 select throws_ok(
-  $$select public.book_case(gen_random_uuid(), '20000000-0000-0000-0000-0000000000e0', 'waterproofing',
-      jsonb_build_array(jsonb_build_object('service_id', (select id from public.services where code = 'leak_detective_visit'), 'quantity', 1)),
+  $$select public.book_case(gen_random_uuid(), '20000000-0000-0000-0000-0000000000e0', 'plumbing',
+      jsonb_build_array(jsonb_build_object('service_id', (select id from public.services where code = 'pl_inspection_visit'), 'quantity', 1)),
       null, 'Damp patch on the bedroom wall')$$,
   'P0001', 'now_unavailable', 'Only fixed-price Quick Fixes can be booked for now'
 );
