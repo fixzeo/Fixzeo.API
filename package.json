@@ -1,0 +1,18 @@
+{
+  "name": "fixzeo-api",
+  "private": true,
+  "description": "Fixzeo database (Supabase) and customer Edge Functions",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "db:start": "supabase start --workdir api -x realtime,imgproxy,logflare,vector,edge-runtime,studio,postgres-meta,mailpit,supavisor",
+    "db:stop": "supabase stop --workdir api",
+    "db:reset": "supabase db reset --workdir api",
+    "db:test": "supabase test db --workdir api",
+    "db:push": "supabase db push --workdir api"
+  },
+  "devDependencies": {
+    "supabase": "^3.5.0"
+  }
+}

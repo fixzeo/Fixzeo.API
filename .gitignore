@@ -1,0 +1,47 @@
+# dependencies
+node_modules/
+
+# environment and secrets -- never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+
+# Expo / React Native
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+ui/ios/
+ui/android/
+.kotlin/
+.metro-health-check*
+
+# Next.js
+.next/
+out/
+
+# Supabase local
+api/supabase/.temp/
+api/supabase/.branches/
+
+# build / test output
+coverage/
+*.tsbuildinfo
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
