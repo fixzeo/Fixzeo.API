@@ -13,7 +13,7 @@
 | `migrations/20261214100000_crew_teammates.sql` | Teams work both ways: anyone in a team (leader or member) can ask any teammate to come along on, or take, a job they hold, including their own orders. `jobs.given_by` records who gave a job, so "Can't go" returns it to that person; a job a teammate gave you can't be passed on again. Customers see the team name only when a team is part of the visit. |
 | `seed.sql` | Local only: fake SMS outbox, two test pros, "book now" at any hour. |
 | `dev-only/DevSmsInbox.sql` | Hosted **dev** project only: the same fake SMS outbox, run by hand (never through `db push`). |
-| `tests/database/*.test.sql` | 66 checks: access rules, bookings, matching. |
+| `tests/database/*.test.sql` | 106 checks: access rules, bookings, matching, teams. |
 | `config.jsonc` | Local stack. Phone OTP login on, with fixed **test OTPs** for `+91 99999 00001` to `00005` (OTP `123456`). No SMS is sent locally. |
 
 Access rules in one line each:
