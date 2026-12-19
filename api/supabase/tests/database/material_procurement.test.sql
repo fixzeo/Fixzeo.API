@@ -73,6 +73,11 @@ insert into public.shop_inventory (shop_id, part_id, price_paise, stock_qty) val
   ('50000000-0000-0000-0000-0000000000b1', pg_temp.pid('el_p_fan_regulator'), 20000, 2),
   ('50000000-0000-0000-0000-0000000000b9', pg_temp.pid('el_p_fan_regulator'), 20000, 2);
 
+-- The price list is staff-only, so read the expected price now (as the table owner) for the check below.
+create temp table expected_capacitor_price as
+  select price_paise from public.part_rate_card where part_id = pg_temp.pid('el_p_fan_capacitor') and city_tier = 1;
+grant select on expected_capacitor_price to authenticated;
+
 set local role authenticated;
 
 -- ask for materials
@@ -89,7 +94,7 @@ select lives_ok($$select public.pro_request_materials('40000000-0000-0000-0000-0
 select is((select count(*)::int from public.material_request_items where request_id = pg_temp.req() and status = 'requested'), 3,
   'They wait on his list');
 select is(pg_temp.f('el_p_fan_capacitor', 'est_unit_price_paise')::int,
-  (select price_paise from public.part_rate_card where part_id = pg_temp.pid('el_p_fan_capacitor') and city_tier = 1),
+  (select price_paise from expected_capacitor_price),
   'The estimate comes from the rate card');
 select throws_ok($$select public.pro_request_materials('40000000-0000-0000-0000-0000000000b1', pg_temp.items('el_p_fan_capacitor:1'))$$,
   'P0001', 'invalid_items', 'The same part cannot be asked for twice');
