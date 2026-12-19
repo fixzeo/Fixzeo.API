@@ -89,14 +89,14 @@ create function pg_temp.sid(c text) returns text language sql security definer a
 $$;
 
 select throws_ok(
-  format($f$select public.submit_quote('40000000-0000-0000-0000-0000000000e5', '[{"service_id":"%s","quantity":1,"unit_price_paise":64900}]'::jsonb)$f$, pg_temp.sid('ap_fridge_repair')),
+  format($f$select public.submit_quote('40000000-0000-0000-0000-0000000000e5', '[{"service_id":"%s","quantity":1,"unit_price_paise":54900}]'::jsonb)$f$, pg_temp.sid('ap_fridge_fix')),
   'P0001', 'appliance_not_on_booking', 'A fridge repair cannot be quoted on a grinder booking');
 select throws_ok(
-  format($f$select public.submit_quote('40000000-0000-0000-0000-0000000000e5', '[{"service_id":"%s","quantity":1,"unit_price_paise":34900},{"service_id":"%s","quantity":1,"unit_price_paise":64900}]'::jsonb)$f$,
-         pg_temp.sid('ap_grinder_repair'), pg_temp.sid('ap_fridge_repair')),
+  format($f$select public.submit_quote('40000000-0000-0000-0000-0000000000e5', '[{"service_id":"%s","quantity":1,"unit_price_paise":24900},{"service_id":"%s","quantity":1,"unit_price_paise":54900}]'::jsonb)$f$,
+         pg_temp.sid('ap_grinder_fix'), pg_temp.sid('ap_fridge_fix')),
   'P0001', 'appliance_not_on_booking', 'even when the right repair is listed beside it');
 select lives_ok(
-  format($f$select public.submit_quote('40000000-0000-0000-0000-0000000000e5', '[{"service_id":"%s","quantity":1,"unit_price_paise":34900}]'::jsonb)$f$, pg_temp.sid('ap_grinder_repair')),
+  format($f$select public.submit_quote('40000000-0000-0000-0000-0000000000e5', '[{"service_id":"%s","quantity":1,"unit_price_paise":24900}]'::jsonb)$f$, pg_temp.sid('ap_grinder_fix')),
   'The repair of the booked appliance can be quoted');
 select is((select count(*)::int from public.quote_items where case_id = '30000000-0000-0000-0000-0000000000e5'), 1,
   'and the quote holds only that line');

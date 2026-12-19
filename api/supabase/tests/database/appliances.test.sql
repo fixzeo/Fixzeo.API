@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(43);
 
 -- ---------------------------------------------------------------- setup (as postgres)
 insert into auth.users (id, phone, aud, role) values
@@ -52,8 +52,8 @@ set local role authenticated;
 
 -- ---------------------------------------------------------------- the catalogue
 select pg_temp.act_as('d1');
-select is((select count(*)::int from public.appliance_types where is_active), 11, 'There are 11 appliance types');
-select is((select count(*)::int from public.services where trade = 'appliances' and is_active), 12, 'and an inspection visit plus a repair service for each');
+select is((select count(*)::int from public.appliance_types where is_active), 12, 'There are 12 appliance types');
+select is((select count(*)::int from public.services where trade = 'appliances' and is_active), 17, 'and an inspection visit plus a list of services');
 
 -- ---------------------------------------------------------------- expert lists
 select pg_temp.act_as('d2');
@@ -104,24 +104,26 @@ select is(public.appliance_coverage(), '["grinder", "mixer"]'::jsonb, 'Now grind
 select pg_temp.act_as('d1');
 select lives_ok(
   $$select public.book_appliances('30000000-0000-0000-0000-0000000000d1', '20000000-0000-0000-0000-0000000000d1',
-      '[{"type":"grinder","brand":"Preethi","age_years":3,"problem":"Not spinning"},{"type":"mixer","problem":"Jar leaks"}]'::jsonb, pg_temp.slot())$$,
+      '[{"type":"grinder","brand":"Preethi","age_years":3,"fault":"ap_grinder_fix","problem":"Not spinning"},{"type":"mixer","fault":"ap_mixer_fix","problem":"Jar leaks"}]'::jsonb, pg_temp.slot())$$,
   'A customer books a grinder and a mixer in one visit');
 select is((select trade::text || '/' || job_type::text from public.cases where id = '30000000-0000-0000-0000-0000000000d1'),
   'appliances/diagnose_and_fix', 'It is an inspection visit for the appliances trade');
 select is((select count(*)::int from public.case_appliances where case_id = '30000000-0000-0000-0000-0000000000d1'), 2, 'with both appliances recorded');
-select ok((select description from public.cases where id = '30000000-0000-0000-0000-0000000000d1') like 'Grinder (Preethi, 3 yrs): Not spinning%',
+select ok((select description from public.cases where id = '30000000-0000-0000-0000-0000000000d1') like 'Grinder (Preethi, 3 yrs): Grinder repair - Not spinning%',
   'and a readable description');
 select is(public.book_appliances('30000000-0000-0000-0000-0000000000d1', '20000000-0000-0000-0000-0000000000d1', '[]'::jsonb, pg_temp.slot()),
   '30000000-0000-0000-0000-0000000000d1'::uuid, 'Booking again with the same id is safe');
 select throws_ok($$select public.book_appliances(gen_random_uuid(), '20000000-0000-0000-0000-0000000000d1',
-  '[{"type":"toaster","problem":"Not heating"}]'::jsonb, pg_temp.slot())$$, 'P0001', 'invalid_appliances', 'An unknown appliance is refused');
+  '[{"type":"toaster","fault":"ap_grinder_fix","problem":"Not heating"}]'::jsonb, pg_temp.slot())$$, 'P0001', 'invalid_appliances', 'An unknown appliance is refused');
 select throws_ok($$select public.book_appliances(gen_random_uuid(), '20000000-0000-0000-0000-0000000000d1',
-  '[{"type":"grinder","problem":"No"}]'::jsonb, pg_temp.slot())$$, 'P0001', 'invalid_appliances', 'and a problem too short');
+  '[{"type":"grinder","problem":"Not spinning"}]'::jsonb, pg_temp.slot())$$, 'P0001', 'invalid_appliances', 'and one without a fault');
 select throws_ok($$select public.book_appliances(gen_random_uuid(), '20000000-0000-0000-0000-0000000000d1',
-  '[{"type":"grinder","problem":"Not spinning"},{"type":"grinder","problem":"Smells burnt"}]'::jsonb, pg_temp.slot())$$,
+  '[{"type":"grinder","fault":"ap_mixer_fix"}]'::jsonb, pg_temp.slot())$$, 'P0001', 'invalid_appliances', 'and a fault of another appliance');
+select throws_ok($$select public.book_appliances(gen_random_uuid(), '20000000-0000-0000-0000-0000000000d1',
+  '[{"type":"grinder","fault":"ap_grinder_fix","problem":"Not spinning"},{"type":"grinder","fault":"ap_grinder_fix","problem":"Smells burnt"}]'::jsonb, pg_temp.slot())$$,
   'P0001', 'invalid_appliances', 'and the same appliance twice');
 select throws_ok($$select public.book_appliances(gen_random_uuid(), '20000000-0000-0000-0000-0000000000d1',
-  '[{"type":"grinder","problem":"Not spinning"}]'::jsonb, null)$$, 'P0001', 'now_unavailable', 'Appliances cannot be booked for now');
+  '[{"type":"grinder","fault":"ap_grinder_fix","problem":"Not spinning"}]'::jsonb, null)$$, 'P0001', 'now_unavailable', 'Appliances cannot be booked for now');
 
 -- ---------------------------------------------------------------- who gets the offer
 select pg_temp.act_as('d3');
@@ -135,7 +137,7 @@ select is(jsonb_array_length(public.pro_offers()), 0, 'An expert with no shop li
 -- A grinder-only booking reaches both linked experts, still not the one without a shop.
 select pg_temp.act_as('d1');
 select public.book_appliances('30000000-0000-0000-0000-0000000000d2', '20000000-0000-0000-0000-0000000000d1',
-  '[{"type":"grinder","problem":"Makes a loud noise"}]'::jsonb, pg_temp.slot(2));
+  '[{"type":"grinder","fault":"ap_grinder_fix","problem":"Makes a loud noise"}]'::jsonb, pg_temp.slot(1, '12:00'));
 select pg_temp.act_as('d2');
 select is((select count(*)::int from jsonb_array_elements(public.pro_offers()) o
             where o -> 'appliances' -> 0 ->> 'name_en' = 'Grinder'), 1, 'A grinder order reaches the grinder expert');
@@ -147,7 +149,7 @@ select pg_temp.act_as_staff();
 select public.staff_decide_link(pg_temp.link_of('d2'), 'paused', null, 'Complaint under review');
 select pg_temp.act_as('d1');
 select public.book_appliances('30000000-0000-0000-0000-0000000000d3', '20000000-0000-0000-0000-0000000000d1',
-  '[{"type":"grinder","problem":"Jar will not lock"}]'::jsonb, pg_temp.slot(3));
+  '[{"type":"grinder","fault":"ap_grinder_fix","problem":"Jar will not lock"}]'::jsonb, pg_temp.slot(1, '14:00'));
 select pg_temp.act_as('d2');
 select is((select count(*)::int from jsonb_array_elements(public.pro_offers()) o
             where o -> 'appliances' -> 0 ->> 'name_en' = 'Grinder'), 1, 'A paused link gets no new offers (only the earlier one is left)');

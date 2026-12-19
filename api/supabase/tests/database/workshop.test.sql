@@ -3,7 +3,7 @@
 -- staff view. Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(54);
+select plan(55);
 
 -- ---------------------------------------------------------------- setup (as postgres)
 insert into auth.users (id, phone, aud, role) values
@@ -89,21 +89,21 @@ select is(jsonb_array_length(public.workshop_shops('40000000-0000-0000-0000-0000
   'The expert is offered the shop he is linked to');
 select is(jsonb_array_length(public.workshop_shops('40000000-0000-0000-0000-0000000000e2')), 0,
   'but no shop for a fridge, which the shop does not repair');
-select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e2', '50000000-0000-0000-0000-0000000000e1', 100000, 3)$$,
+select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e2', '50000000-0000-0000-0000-0000000000e1', 100000)$$,
   'P0001', 'shop_not_ok', 'He cannot propose it for a fridge');
-select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e5', '50000000-0000-0000-0000-0000000000e1', 100000, 3)$$,
+select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e5', '50000000-0000-0000-0000-0000000000e1', 100000)$$,
   'P0001', 'invalid_step', 'or before the customer has approved the quote');
-select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', 2000000, 3)$$,
+select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', 2000000)$$,
   'P0001', 'value_too_high', 'An appliance worth more than the shop cap (15,000 rupees) is refused');
-select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', 100000, 0)$$,
-  'P0001', 'invalid_order', 'A promise of 0 days is refused');
+select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', -1)$$,
+  'P0001', 'invalid_order', 'A negative value is refused');
 select pg_temp.act_as('e3');
-select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', 100000, 3)$$,
+select throws_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', 100000)$$,
   'P0001', 'not_found', 'Another expert cannot propose on this job');
 select pg_temp.act_as('e2');
-select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', 100000, 3)$$,
-  'He proposes the shop, a value of 1,000 rupees and 3 days');
-select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', 120000, 4)$$,
+select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', 100000)$$,
+  'He proposes the shop and a value of 1,000 rupees');
+select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', 120000)$$,
   'A new proposal replaces one nobody has answered');
 select is(pg_temp.live_orders('e1'), 1, 'so there is still one live order');
 
@@ -123,6 +123,8 @@ select lives_ok($$select public.workshop_respond('30000000-0000-0000-0000-000000
 select ok(public.workshop_for_case('30000000-0000-0000-0000-0000000000e1') ->> 'pickup_code' ~ '^[0-9]{4}$',
   'and gets a 4-digit handover code');
 select ok(public.workshop_for_case('30000000-0000-0000-0000-0000000000e1') ->> 'due_at' is not null, 'and a promised date');
+select is((public.workshop_for_case('30000000-0000-0000-0000-0000000000e1') ->> 'promised_hours')::int, 6,
+  'which is 6 hours for a grinder and a mixer, set by the server');
 select pg_temp.act_as('e2');
 select is(public.workshop_for_case('30000000-0000-0000-0000-0000000000e1') -> 'pickup_code', 'null'::jsonb,
   'The expert does not see the code: the customer gives it to him');
@@ -191,15 +193,15 @@ select is((select (s ->> 'value_cap_paise')::int from jsonb_array_elements(publi
 
 -- ---------------------------------------------------------------- declined and cancelled
 select pg_temp.act_as('e2');
-select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e3', '50000000-0000-0000-0000-0000000000e1', 90000, 2)$$,
+select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e3', '50000000-0000-0000-0000-0000000000e1', 90000)$$,
   'He proposes the shop on another booking');
 select pg_temp.act_as('e1');
 select lives_ok($$select public.workshop_respond('30000000-0000-0000-0000-0000000000e3', false)$$, 'The customer declines it');
 select ok(public.workshop_for_case('30000000-0000-0000-0000-0000000000e3') is null, 'and there is no workshop order left');
 select pg_temp.act_as('e2');
-select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e3', '50000000-0000-0000-0000-0000000000e1', 90000, 2)$$,
+select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e3', '50000000-0000-0000-0000-0000000000e1', 90000)$$,
   'He can propose again after a decline');
-select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e4', '50000000-0000-0000-0000-0000000000e1', 90000, 2)$$,
+select lives_ok($$select public.workshop_propose('40000000-0000-0000-0000-0000000000e4', '50000000-0000-0000-0000-0000000000e1', 90000)$$,
   'A third booking is proposed');
 select pg_temp.act_as('e1');
 select public.workshop_respond('30000000-0000-0000-0000-0000000000e4', true);

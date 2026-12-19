@@ -16,7 +16,7 @@ select is((select job_type::text from public.services where code = 'el_cctv_inst
 select is((select count(*)::int from public.services s where s.trade = 'electrical' and s.job_type = 'quick_fix' and s.is_active
             and (select count(*) from public.rate_card r where r.service_id = s.id) <> 3), 0,
   'Every direct service has a price in each of the three city tiers');
-select ok(exists (select 1 from public.services where code = 'ap_stabiliser_repair' and trade = 'appliances' and job_type = 'after_inspection'),
+select ok(exists (select 1 from public.services where code = 'ap_stabiliser_fix' and trade = 'appliances' and job_type = 'after_inspection'),
   'Stabiliser repair is an appliance repair quoted after inspection');
 select is((select count(*)::int from public.services where code in ('el_fan_regulator', 'el_switch_repair', 'el_socket_repair', 'el_mcb_replace', 'el_fuse_replace', 'el_fancy_light') and is_active), 6,
   'Fan regulator repair, switch repair, socket repair, MCB replacement, fuse replacement and fancy light installation are direct');

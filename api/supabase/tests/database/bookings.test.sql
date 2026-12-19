@@ -3,7 +3,7 @@
 -- pl_inspection_visit Rs 99. Homes use a 500xxx pincode so they are inside the pilot zone.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(22);
 
 -- ---------------------------------------------------------------- setup (as postgres)
 insert into auth.users (id, phone, aud, role) values
@@ -98,6 +98,16 @@ select throws_ok(
   'P0001', 'slot_unavailable', 'A slot more than 30 days ahead is refused'
 );
 select throws_ok(
+  $$select public.book_case(gen_random_uuid(), '20000000-0000-0000-0000-0000000000d1',
+      'plumbing', pg_temp.items('pl_flush_repair', '2'), pg_temp.slot(2), null)$$,
+  'P0001', 'slot_unavailable', 'A customer cannot book a slot two days away: today or tomorrow only'
+);
+select lives_ok(
+  $$select public.book_case(gen_random_uuid(), '20000000-0000-0000-0000-0000000000d1',
+      'plumbing', pg_temp.items('pl_flush_repair', '2'), pg_temp.slot(1, '14:00'), null)$$,
+  'but tomorrow is fine'
+);
+select throws_ok(
   $$select public.book_case(gen_random_uuid(), '20000000-0000-0000-0000-0000000000d2',
       'plumbing', pg_temp.items('pl_flush_repair', '2'), pg_temp.slot(), null)$$,
   'P0001', 'home_not_found', 'Nobody can book for someone else''s home'
@@ -109,7 +119,7 @@ select throws_ok(
 );
 select lives_ok(
   $$select public.book_case('30000000-0000-0000-0000-0000000000d3', '20000000-0000-0000-0000-0000000000d1',
-      'plumbing', pg_temp.items('pl_inspection_visit', '1'), pg_temp.slot(2, '16:00'),
+      'plumbing', pg_temp.items('pl_inspection_visit', '1'), pg_temp.slot(1, '16:00'),
       'Damp patch on the bedroom wall after rain')$$,
   'A customer can book a diagnosis visit by describing the problem'
 );
