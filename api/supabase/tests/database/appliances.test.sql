@@ -52,8 +52,8 @@ set local role authenticated;
 
 -- ---------------------------------------------------------------- the catalogue
 select pg_temp.act_as('d1');
-select is((select count(*)::int from public.appliance_types where is_active), 9, 'There are 9 appliance types');
-select is((select count(*)::int from public.services where trade = 'appliances' and is_active), 10, 'and an inspection visit plus a repair service for each');
+select is((select count(*)::int from public.appliance_types where is_active), 10, 'There are 10 appliance types');
+select is((select count(*)::int from public.services where trade = 'appliances' and is_active), 11, 'and an inspection visit plus a repair service for each');
 
 -- ---------------------------------------------------------------- expert lists
 select pg_temp.act_as('d2');
