@@ -61,8 +61,8 @@ select is(
 select throws_ok(
   $$select public.book_case(gen_random_uuid(), '20000000-0000-0000-0000-0000000000e0', 'plumbing',
       jsonb_build_array(jsonb_build_object('service_id', (select id from public.services where code = 'pl_inspection_visit'), 'quantity', 1)),
-      null, 'Damp patch on the bedroom wall')$$,
-  'P0001', 'now_unavailable', 'Only fixed-price Quick Fixes can be booked for now'
+      null, 'Damp')$$,
+  'P0001', 'description_required', 'An instant inspection visit still needs a described problem'
 );
 
 -- ---------------------------------------------------------------- pros see and race for it
