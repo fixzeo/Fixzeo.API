@@ -31,6 +31,16 @@ insert into public.shops (id, name, address, pincode, location, phone, abilities
    extensions.st_setsrid(extensions.st_makepoint(78.39, 17.46), 4326)::extensions.geography, '9876500012',
    '{parts}', '{}', 'active', 'Owner', 'GST 36BBBBB0000B1Z5', '5678', 1000000, now(), 'licence');
 
+-- appliance repair goes only through a workshop the expert owns (a shop has one owner): d2 owns d1, d3 owns d3
+insert into public.shops (id, name, address, pincode, location, phone, abilities, appliances, status, owner_name, licence_note,
+                          owner_id_last4, deposit_paise, visited_at, address_proof_kind) values
+  ('50000000-0000-0000-0000-0000000000d3', 'Mixer Works', 'Lake road, Madhapur', '500081',
+   extensions.st_setsrid(extensions.st_makepoint(78.40, 17.45), 4326)::extensions.geography, '9876500013',
+   '{workshop}', '{grinder,mixer}', 'active', 'Owner', 'GST 36CCCCC0000C1Z5', '9012', 1000000, now(), 'licence');
+insert into public.shop_members (shop_id, user_id, role) values
+  ('50000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d2', 'owner'),
+  ('50000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000d3', 'owner');
+
 create function pg_temp.act_as(who text) returns void language sql as $$
   select set_config('request.jwt.claims',
     format('{"sub":"00000000-0000-0000-0000-0000000000%s","role":"authenticated","app_metadata":{}}', who), true);
@@ -44,6 +54,8 @@ create function pg_temp.slot(days int default 1, hhmm text default '10:00') retu
 $$;
 
 -- Link ids are looked up as the owner (the table is closed to app users on purpose).
+create function pg_temp.owner_ok() returns void language sql security definer as $$
+  update public.shop_links set owner_status = 'approved' $$;
 create function pg_temp.link_of(p text) returns uuid language sql security definer as $$
   select id from public.shop_links where pro_id = ('00000000-0000-0000-0000-0000000000' || p)::uuid
 $$;
@@ -85,13 +97,14 @@ select is(public.pro_appliance_setup() -> 'links' -> 0 ->> 'status', 'pending', 
 select is(public.appliance_coverage(), '[]'::jsonb, 'Until a link is approved, no appliance is covered');
 
 select pg_temp.act_as('d3');
-select public.pro_request_link('50000000-0000-0000-0000-0000000000d1', array['grinder', 'mixer']);
+select public.pro_request_link('50000000-0000-0000-0000-0000000000d3', array['grinder', 'mixer']);
 select pg_temp.act_as('d2');
 select throws_ok($$select public.staff_decide_link(pg_temp.link_of('d2'), 'approved')$$, 'P0001', 'not_found',
   'An expert cannot approve links');
 
 select pg_temp.act_as_staff();
 select is(jsonb_array_length(public.staff_shop_links('pending')), 2, 'Staff see the two requests');
+select pg_temp.owner_ok();  -- the shop owner has approved both (his own steps are tested in shop_signup)
 select lives_ok($$select public.staff_decide_link(pg_temp.link_of('d2'), 'approved')$$,
   'Staff approve a link');
 select lives_ok($$select public.staff_decide_link(pg_temp.link_of('d3'), 'approved')$$,

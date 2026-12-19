@@ -26,6 +26,8 @@ insert into public.shops (id, name, address, pincode, location, phone, abilities
   ('50000000-0000-0000-0000-0000000000f1', 'Workshop One', 'Main road, Madhapur', '500081',
    extensions.st_setsrid(extensions.st_makepoint(78.39, 17.45), 4326)::extensions.geography, '9876500031',
    '{workshop}', '{grinder,mixer}', 'active', 'Owner', 'GST 36AAAAA0000A1Z5', '1234', 1500000, now(), 'licence');
+insert into public.shop_members (shop_id, user_id, role) values
+  ('50000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', 'owner');
 insert into public.shop_links (shop_id, pro_id, status, appliances, decided_at) values
   ('50000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', 'approved', '{grinder,mixer}', now());
 -- A described problem: an appliance visit with no appliances on it, with a job the expert has started.
