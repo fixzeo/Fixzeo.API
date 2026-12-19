@@ -38,7 +38,9 @@ $$;
 create function pg_temp.shop(name text, lat double precision, lng double precision, abilities text default 'parts') returns jsonb language sql as $$
   select jsonb_build_object('name', name, 'address', 'Shop road, Hyderabad', 'pincode', '500081', 'lat', lat, 'lng', lng,
     'phone', '9876543210', 'hours', '9 am - 8 pm', 'abilities', jsonb_build_array(abilities),
-    'owner_name', 'Owner', 'licence_note', 'GST 36AAAAA0000A1Z5', 'owner_id_last4', '1234', 'deposit_paise', 1000000, 'visited', true)
+    'owner_name', 'Owner', 'licence_note', 'GST 36AAAAA0000A1Z5', 'owner_id_last4', '1234', 'deposit_paise', 1000000, 'visited', true,
+    'address_proof_kind', 'licence',
+    'appliances', case when abilities = 'workshop' then jsonb_build_array('fridge') else '[]'::jsonb end)
 $$;
 
 set local role authenticated;
