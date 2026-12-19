@@ -5,8 +5,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(6);
 
-select is((select count(*)::int from public.services where trade = 'carpentry' and job_type = 'quick_fix' and is_active), 15,
-  'Carpentry has 15 direct services');
+select is((select count(*)::int from public.services where trade = 'carpentry' and job_type = 'quick_fix' and is_active), 24,
+  'Carpentry has 24 direct services: the 15 carpentry jobs and the 9 assembly jobs');
 select is((select count(*)::int from public.services where trade = 'carpentry' and job_type = 'quick_fix' and is_active
             and (name_en like '%/%' or name_en ~* ' and ')), 0, 'and none of their names has a slash or an "and"');
 select is((select count(*)::int from public.services where code in
