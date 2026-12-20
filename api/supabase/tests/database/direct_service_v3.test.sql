@@ -11,7 +11,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(134);
+select plan(150);
 
 -- ---------------------------------------------------------------- setup (as postgres)
 delete from public.shops;
@@ -51,6 +51,11 @@ insert into public.jobs (id, case_id, pro_id, status, accepted_at, started_at) v
   ('40000000-0000-0000-0000-0000000000a2', '30000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1', 'started', now(), now()),
   ('40000000-0000-0000-0000-0000000000a3', '30000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a1', 'started', now(), now()),
   ('40000000-0000-0000-0000-0000000000a4', '30000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000a1', 'started', now(), now());
+
+insert into public.cases (id, customer_id, home_id, trade, job_type, status, title, city_tier, estimate_paise) values
+  ('30000000-0000-0000-0000-0000000000a5', '00000000-0000-0000-0000-0000000000a0', '20000000-0000-0000-0000-0000000000a0', 'electrical', 'quick_fix', 'in_progress', 'Fit a switch', 1, 17800);
+insert into public.jobs (id, case_id, pro_id, status, accepted_at, started_at) values
+  ('40000000-0000-0000-0000-0000000000a5', '30000000-0000-0000-0000-0000000000a5', '00000000-0000-0000-0000-0000000000a1', 'started', now(), now());
 
 create function pg_temp.act_as(who text, roles text default '') returns void language sql as $$
   select set_config('request.jwt.claims',
@@ -283,9 +288,15 @@ select is(jsonb_array_length(public.staff_local_purchases()) >= 1, true, 'and th
 select lives_ok($$select public.staff_resolve_local_dispute(
   (select (e ->> 'id')::uuid from jsonb_array_elements(public.staff_disputes()) e where e ->> 'source' = 'local' limit 1), 'charge_as_is', 'Receipt checked')$$,
   'Staff settle it');
+select pg_temp.act_as('a0');
+select throws_ok($$select public.customer_flag_local_purchase(pg_temp.it(2, 'other_electrical'), 'Raising it again')$$, 'P0001', 'invalid_step',
+  'A purchase staff have already settled cannot be disputed a second time');
 select pg_temp.act_as('a1');
 select lives_ok($$select public.advance_job(pg_temp.job_of(2), 'work_done')$$, 'The job can then be finished');
 select lives_ok($$select public.collect_cash(pg_temp.job_of(2))$$, 'and cash collected');
+select pg_temp.act_as('a0');
+select throws_ok($$select public.customer_flag_local_purchase(pg_temp.it(2, 'other_electrical'), 'Too late now')$$, 'P0001', 'invalid_step',
+  'Nothing can be disputed once the job is finished and billed');
 reset role;
 select is((select local_materials_paise from public.job_payments where case_id = pg_temp.case_of(2)), 4200, 'The local material is recorded on the payment');
 select is((select pro_paise::int from public.job_payments where case_id = pg_temp.case_of(2)),
@@ -293,6 +304,10 @@ select is((select pro_paise::int from public.job_payments where case_id = pg_tem
           'The expert keeps all of the local material (he paid for it); Fixzeo takes no share of it');
 select is((select count(*)::int from public.shop_ledger where item_id = pg_temp.it(2, 'other_electrical')), 0, 'No shop ledger row exists for it');
 select is(pg_temp.fld(pg_temp.it(2, 'other_electrical'), 'status'), 'consumed', 'The line is closed; the unused one stays with the expert and is not charged');
+select lives_ok($$update public.material_request_items set status = 'disputed' where id = pg_temp.it(2, 'other_electrical')$$,
+  'A fully used LOCAL line may still be moved to disputed (the customer can question it until billing)');
+select lives_ok($$update public.material_request_items set status = 'consumed' where id = pg_temp.it(2, 'other_electrical')$$,
+  'and staff can settle it back to used');
 set local role authenticated;
 
 -- ================================================================ 5. Declined local proposal, no acceptable option, staff (case 3)
@@ -331,6 +346,33 @@ select lives_ok($$select public.advance_job(pg_temp.job_of(3), 'work_done')$$, '
 reset role;
 select is((select count(*)::int from public.job_payments where case_id = pg_temp.case_of(3)), 0, 'No fee or charge was created by any of this');
 set local role authenticated;
+
+-- ================================================================ 5b. An unconfirmed registered product is never silently bypassed (case 5)
+select pg_temp.act_as('a2');
+select lives_ok($$select public.shop_save_product(pg_temp.sid('Alpha Shop'), null, pg_temp.pid('el_p_switch_6a'), 'Anchor modular switch', 'Anchor', null, '{}', null, 4000, 20, true)$$,
+  'A shop lists a switch that does not state its colour');
+select pg_temp.act_as('a1');
+select lives_ok($$select public.pro_request_materials(pg_temp.job_of(5), jsonb_build_array(pg_temp.need('el_p_switch_6a', 1, 'Anchor', '{"colour":"white"}')))$$,
+  'The expert asks for a white Anchor switch');
+select is((select e ->> 'needs_confirmation' from jsonb_array_elements(public.shops_for_materials(17.38, 78.48,
+  jsonb_build_array(jsonb_build_object('part_id', pg_temp.pid('el_p_switch_6a'), 'qty', 1, 'item_id', pg_temp.it(5, 'el_p_switch_6a'))), null, 'best', 10, false, pg_temp.case_of(5))) e
+  where e ->> 'name' = 'Alpha Shop'), 'true', 'The registered shop is waiting for the expert to check it');
+select throws_ok($$select public.pro_propose_local(pg_temp.it(5, 'el_p_switch_6a'), 'Gupta Hardware', null, 'Anchor switch', null, null, null, 3500)$$, 'P0001', 'registered_shop_available',
+  'A local purchase is refused while a registered product only needs checking');
+select is(public.case_materials(pg_temp.case_of(5)) ->> 'local_allowed', 'false', 'and the app is told the fallback is not available');
+select pg_temp.act_as('a4');
+select throws_ok($$select public.pro_shop_cannot_supply(pg_temp.it(5, 'el_p_switch_6a'), pg_temp.sid('Alpha Shop'), 'Colour not available')$$, 'P0001', 'not_found',
+  'Only the expert on the booking can say a shop cannot supply');
+select pg_temp.act_as('a1');
+select throws_ok($$select public.pro_shop_cannot_supply(pg_temp.it(5, 'el_p_switch_6a'), pg_temp.sid('Alpha Shop'), 'x')$$, 'P0001', 'invalid_items', 'and must give a reason');
+select throws_ok($$select public.pro_shop_cannot_supply(pg_temp.it(5, 'el_p_switch_6a'), pg_temp.sid('Beta Shop'), 'Colour not available')$$, 'P0001', 'invalid_step',
+  'and only for a shop that is waiting for that check');
+select is(public.pro_shop_cannot_supply(pg_temp.it(5, 'el_p_switch_6a'), pg_temp.sid('Alpha Shop'), 'Called the shop: only black') ->> 'local_allowed', 'true',
+  'After checking and saying the shop cannot supply a white one, the fallback opens');
+select is(jsonb_array_length((select unsuitable_notes from public.material_request_items where id = pg_temp.it(5, 'el_p_switch_6a'))), 1, 'The reason is kept for staff');
+select lives_ok($$select public.pro_propose_local(pg_temp.it(5, 'el_p_switch_6a'), 'Gupta Hardware', null, 'Anchor white switch', null, null, null, 3500)$$, 'Now the local purchase can be proposed');
+select pg_temp.act_as('a0');
+select lives_ok($$select public.customer_approve_local(pg_temp.it(5, 'el_p_switch_6a'), 3500)$$, 'and the customer still has to approve it');
 
 -- ================================================================ 6. Inspection is unchanged
 select pg_temp.act_as('a1');

@@ -110,8 +110,38 @@ alter table public.material_request_items add constraint mri_shop_items_have_ord
   status in ('requested', 'cancelled') or source = 'local' or (order_id is not null and inventory_id is not null));
 -- A local line has no shop: its paths are approved_local -> issued (receipt uploaded) -> the usual used states.
 insert into private.material_transitions (from_status, to_status) values
-  ('requested', 'approved_local'), ('approved_local', 'issued'), ('approved_local', 'cancelled')
+  ('requested', 'approved_local'), ('approved_local', 'issued'), ('approved_local', 'cancelled'),
+  ('consumed', 'disputed')
 on conflict do nothing;
+
+-- A used line is final, with one exception: a LOCAL purchase can still be questioned by the customer until the job is
+-- billed (customer_flag_local_purchase checks that), so a fully used local line may move to 'disputed'. Partner (shop)
+-- lines stay final: they are settled by the shop's count and have their own dispute path.
+create or replace function private.material_item_guard() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if old.status in ('consumed', 'return_verified', 'cancelled')
+     and not (old.status = 'consumed' and new.status = 'disputed' and old.source = 'local') then
+    raise exception using errcode = 'P0001', message = 'record_is_final';
+  end if;
+  if new.request_id <> old.request_id or new.part_id <> old.part_id then
+    raise exception using errcode = 'P0001', message = 'invalid_change';
+  end if;
+  if new.status <> old.status
+     and not exists (select 1 from private.material_transitions t where t.from_status = old.status and t.to_status = new.status) then
+    raise exception using errcode = 'P0001', message = 'invalid_transition';
+  end if;
+  -- An item may only be issued when both sides counted the same.
+  if new.status = 'issued' and old.status <> 'issued' then
+    if new.qty_handed is null or new.qty_received is null or new.qty_handed <> new.qty_received or new.qty_handed <= 0
+       or new.qty_issued <> new.qty_handed then
+      raise exception using errcode = 'P0001', message = 'count_mismatch';
+    end if;
+  end if;
+  return new;
+end;
+$$;
 
 -- A bill line for what was bought at a local shop. The expert keeps it in full (he paid for it): no Fixzeo share.
 alter table public.job_payments
@@ -1114,9 +1144,11 @@ grant execute on function public.pro_no_material_option(uuid, text), public.staf
 -- ---------------------------------------------------------------------------
 -- Local non-registered shop fallback ("Local Shop Purchase - Not a Fixzeo Partner")
 -- ---------------------------------------------------------------------------
--- Allowed only when no suitable registered shop can supply the line: active, open, serves the customer's address, enough
--- stock, and an exact (or staff-recorded alternative) product, leaving out shops that already declined and products the
--- customer already declined. The server decides, not the app.
+-- Allowed only when no registered shop can supply the line: active, open, serves the customer's address, enough stock.
+-- A shop with an exact (or staff-recorded alternative) product blocks it, and so does a shop whose product the expert
+-- still has to verify (an unconfirmed match): the expert either confirms and proposes it, or states that the shop cannot
+-- supply a suitable product (pro_shop_cannot_supply), which leaves that shop out. Shops that already declined and
+-- products the customer already declined are left out. The server decides, not the app.
 create function private.local_fallback_ok(p_item uuid) returns boolean
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -1132,10 +1164,62 @@ begin
   v_pick := private.shop_options(v_case.id, v_home.location, null, v_home.pincode,
                                  jsonb_build_array(jsonb_build_object('part_id', v.part_id, 'qty', v.qty_needed, 'item_id', v.id)),
                                  'best', false, 30, v.excluded_shops);
-  return not exists (select 1 from jsonb_array_elements(v_pick) e where (e ->> 'suitable')::boolean);
+  return not exists (select 1 from jsonb_array_elements(v_pick) e
+                      where (e ->> 'suitable')::boolean
+                         or ((e ->> 'needs_confirmation')::boolean and (e ->> 'all_covered')::boolean));
 end;
 $$;
 revoke all on function private.local_fallback_ok(uuid) from public, anon, authenticated;
+
+-- The expert states that a registered shop whose product does not state everything asked for (an unconfirmed match) cannot
+-- supply a suitable product after checking with it. That shop is left out for this line; the reason is kept for staff.
+alter table public.material_request_items add column unsuitable_notes jsonb not null default '[]'::jsonb;
+
+create function public.pro_shop_cannot_supply(p_item_id uuid, p_shop_id uuid, p_reason text)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v public.material_request_items;
+  v_req public.material_requests;
+  v_case public.cases;
+  v_home public.homes;
+  v_reason text := btrim(coalesce(p_reason, ''));
+  v_pick jsonb;
+begin
+  select * into v from public.material_request_items where id = p_item_id for update;
+  if not found then
+    raise exception using errcode = 'P0001', message = 'not_found';
+  end if;
+  select * into v_req from public.material_requests where id = v.request_id for update;
+  if not private.is_on_case(v_req.case_id) then
+    raise exception using errcode = 'P0001', message = 'not_found';
+  end if;
+  select * into v_case from public.cases where id = v_req.case_id;
+  if v_case.job_type <> 'quick_fix' or v_req.status <> 'open' or v.status <> 'requested' or v.proposed_at is not null then
+    raise exception using errcode = 'P0001', message = 'invalid_step';
+  end if;
+  if char_length(v_reason) not between 3 and 200 then
+    raise exception using errcode = 'P0001', message = 'invalid_items';
+  end if;
+  select * into v_home from public.homes where id = v_case.home_id;
+  v_pick := private.shop_options(v_case.id, v_home.location, null, v_home.pincode,
+                                 jsonb_build_array(jsonb_build_object('part_id', v.part_id, 'qty', v.qty_needed, 'item_id', v.id)),
+                                 'best', false, 30, v.excluded_shops);
+  -- only a shop that is waiting for the expert's check can be set aside this way; an exact match cannot
+  if not exists (select 1 from jsonb_array_elements(v_pick) e
+                  where (e ->> 'shop_id')::uuid = p_shop_id and (e ->> 'needs_confirmation')::boolean and not (e ->> 'suitable')::boolean) then
+    raise exception using errcode = 'P0001', message = 'invalid_step';
+  end if;
+  update public.material_request_items
+     set excluded_shops = array_append(excluded_shops, p_shop_id),
+         unsuitable_notes = unsuitable_notes || jsonb_build_array(jsonb_build_object('shop_id', p_shop_id, 'reason', v_reason, 'at', now(), 'by', auth.uid()))
+   where id = p_item_id;
+  return jsonb_build_object('item_id', p_item_id, 'local_allowed', private.local_fallback_ok(p_item_id));
+end;
+$$;
+revoke all on function public.pro_shop_cannot_supply(uuid, uuid, text) from public, anon;
+grant execute on function public.pro_shop_cannot_supply(uuid, uuid, text) to authenticated;
 
 -- The expert proposes a local purchase. Nothing is bought and nothing is used until the customer approves.
 create function public.pro_propose_local(
@@ -1289,7 +1373,12 @@ begin
   if not found then
     raise exception using errcode = 'P0001', message = 'not_found';
   end if;
-  if v.source <> 'local' or v.status not in ('issued', 'partially_consumed') or char_length(v_detail) not between 3 and 500 then
+  -- Open until the job is finished: a line the expert has already fully used can still be questioned, because nothing
+  -- is billed before the work is marked done. Once staff have settled a line it cannot be raised again.
+  if v.source <> 'local' or v.status not in ('issued', 'partially_consumed', 'consumed') or char_length(v_detail) not between 3 and 500
+     or exists (select 1 from public.procurement_disputes d where d.item_id = p_item_id)
+     or exists (select 1 from public.material_requests q2 join public.jobs j on j.id = q2.job_id
+                 where q2.id = v.request_id and j.status in ('work_done', 'paid', 'closed', 'cancelled')) then
     raise exception using errcode = 'P0001', message = 'invalid_step';
   end if;
   insert into public.procurement_disputes (item_id, order_id, raised_by, raised_role, reason, detail)
@@ -1349,7 +1438,7 @@ begin
              'approved_unit_price_paise', i.approved_unit_price_paise, 'receipt_amount_paise', i.receipt_amount_paise,
              'charged_unit_price_paise', i.issue_price_paise, 'receipt_path', i.receipt_path,
              'receipt_unit_price_paise', case when i.qty_purchased > 0 then floor(i.receipt_amount_paise / i.qty_purchased) end,
-             'typical_unit_price_paise', i.est_unit_price_paise) order by i.created_at desc)
+             'typical_unit_price_paise', i.est_unit_price_paise, 'unsuitable_notes', i.unsuitable_notes) order by i.created_at desc)
       from public.material_request_items i
       join public.material_requests r on r.id = i.request_id
       join public.parts p on p.id = i.part_id
