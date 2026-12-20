@@ -35,6 +35,21 @@ export function messageFor(kind: string, params: Params): PushMessage {
           return { title: 'Material update', body: `There is an update from ${shop}.` };
       }
     }
+    case 'material_approval':
+      return params.source === 'local'
+        ? { title: 'Approve a local purchase', body: 'Your expert wants to buy a material at a local shop. Open Fixzeo to approve it first.' }
+        : { title: 'Approve your materials', body: 'Your expert needs you to approve a material. Nothing is ordered until you do.' };
+    case 'material_decision':
+      switch (params.result) {
+        case 'approved':
+          return params.source === 'local'
+            ? { title: 'Local purchase approved', body: 'The customer approved the local purchase. Buy it and upload the receipt.' }
+            : { title: 'Material approved', body: 'The customer approved the material.' };
+        case 'declined':
+          return { title: 'Material declined', body: 'The customer declined the material. Propose another option.' };
+        default:
+          return { title: 'Material update', body: 'The customer answered a material request.' };
+      }
     case 'repair_update': {
       switch (params.status) {
         case 'approved':

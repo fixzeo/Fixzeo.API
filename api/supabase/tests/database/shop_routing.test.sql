@@ -17,8 +17,8 @@ insert into public.homes (id, owner_id, address_line, pincode, location) values
   ('20000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000f0', 'Flat 1, Routing Test', '500001',
    extensions.st_setsrid(extensions.st_makepoint(78.48, 17.38), 4326)::extensions.geography);
 insert into public.cases (id, customer_id, home_id, trade, job_type, status, title, city_tier) values
-  ('30000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f0', '20000000-0000-0000-0000-0000000000f0', 'electrical', 'quick_fix', 'in_progress', 'Fan', 1),
-  ('30000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f0', '20000000-0000-0000-0000-0000000000f0', 'electrical', 'quick_fix', 'in_progress', 'Sockets', 1);
+  ('30000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f0', '20000000-0000-0000-0000-0000000000f0', 'electrical', 'diagnose_and_fix', 'in_progress', 'Fan', 1),
+  ('30000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f0', '20000000-0000-0000-0000-0000000000f0', 'electrical', 'diagnose_and_fix', 'in_progress', 'Sockets', 1);
 insert into public.jobs (id, case_id, pro_id, status) values
   ('40000000-0000-0000-0000-0000000000f1', '30000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f1', 'started'),
   ('40000000-0000-0000-0000-0000000000f2', '30000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f6', 'started');
