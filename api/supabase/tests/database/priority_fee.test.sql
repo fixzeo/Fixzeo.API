@@ -5,6 +5,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(15);
+-- Slot rules for Direct Service are proven in direct_service.test.sql; here the days and coverage are opened up.
+update private.settings set value = '1' where key = 'direct_slot_days_ahead';
+update private.settings set value = 'false' where key = 'slot_coverage_required';
+
 
 -- ---------------------------------------------------------------- setup (as postgres)
 update private.settings set value = '0' where key = 'now_start_hour';

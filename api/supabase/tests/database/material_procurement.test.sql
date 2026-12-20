@@ -18,7 +18,7 @@ insert into public.homes (id, owner_id, address_line, pincode) values
   ('20000000-0000-0000-0000-0000000000b0', '00000000-0000-0000-0000-0000000000b0', 'Flat 4, Procurement Test', '500001');
 insert into public.cases (id, customer_id, home_id, trade, job_type, status, title, city_tier) values
   ('30000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b0',
-   '20000000-0000-0000-0000-0000000000b0', 'electrical', 'quick_fix', 'in_progress', 'Fan and switch', 1);
+   '20000000-0000-0000-0000-0000000000b0', 'electrical', 'diagnose_and_fix', 'in_progress', 'Fan and switch', 1);
 insert into public.jobs (id, case_id, pro_id, status) values
   ('40000000-0000-0000-0000-0000000000b1', '30000000-0000-0000-0000-0000000000b1',
    '00000000-0000-0000-0000-0000000000b1', 'started');

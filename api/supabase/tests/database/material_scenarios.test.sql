@@ -5,7 +5,9 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(93);
+select plan(96);
+update private.settings set value = '1' where key = 'direct_slot_days_ahead';
+update private.settings set value = 'false' where key = 'slot_coverage_required';
 
 insert into auth.users (id, phone, aud, role) select ('00000000-0000-0000-0000-0000000000e' || n)::uuid, '91912340050' || n, 'authenticated', 'authenticated'
   from generate_series(0, 7) n;
@@ -189,7 +191,12 @@ select throws_ok($$select public.pro_suggested_materials((select id from public.
 select pg_temp.act_as('e1');
 select lives_ok($$select public.pro_request_materials((select id from public.jobs where case_id = pg_temp.cs('01')), pg_temp.items('el_p_fan_regulator:1'))$$, 'S1: he requests it');
 select is(jsonb_array_length(public.pro_suggested_materials((select id from public.jobs where case_id = pg_temp.cs('01')))), 0, 'S1: and it is no longer suggested');
-select lives_ok($$select public.pro_choose_shop(pg_temp.req('01'), pg_temp.sid('Shop C'))$$, 'S1: he chooses an eligible shop');
+select throws_ok($$select public.pro_choose_shop(pg_temp.req('01'), pg_temp.sid('Shop C'))$$, 'P0001', 'approval_needed', 'S1: a Direct Service order cannot be sent to a shop without the customer');
+select lives_ok($$select public.pro_propose_shop(pg_temp.req('01'), pg_temp.sid('Shop C'))$$, 'S1: he proposes an eligible shop');
+select is(pg_temp.f('01', 'el_p_fan_regulator', 'status'), 'requested', 'S1: nothing reaches the shop yet');
+select pg_temp.act_as('e0');
+select lives_ok($$select public.customer_approve_materials(pg_temp.cs('01'), null, 'pickup', 15500)$$, 'S1: the customer approves the shop, the price and pickup');
+select pg_temp.act_as('e1');
 select is(pg_temp.f('01', 'el_p_fan_regulator', 'est_unit_price_paise'), '15500', 'S1: its price is locked');
 select pg_temp.fetch('01', 'e6', 'e1', 'el_p_fan_regulator', 1);
 select is(pg_temp.f('01', 'el_p_fan_regulator', 'status'), 'issued', 'S1: the shop hands it over and the expert collects it');

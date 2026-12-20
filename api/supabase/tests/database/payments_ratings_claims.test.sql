@@ -155,10 +155,10 @@ select throws_ok(
   $$select public.request_extension('40000000-0000-0000-0000-0000000000c6', 'more_work_found', 'Checked the fan', 'Replace the motor',
       ((((now() at time zone 'Asia/Kolkata')::date + 1) + '10:00'::time) at time zone 'Asia/Kolkata'))$$,
   'P0001', 'not_allowed_for_quick_fix', 'A quick fix cannot ask for another day for other reasons');
-select lives_ok(
+select throws_ok(
   $$select public.request_extension('40000000-0000-0000-0000-0000000000c6', 'waiting_for_material', 'Checked the fan', 'Fit the new capacitor',
       ((((now() at time zone 'Asia/Kolkata')::date + 1) + '10:00'::time) at time zone 'Asia/Kolkata'))$$,
-  'but it can, to wait for a part');
+  'P0001', 'not_allowed_for_quick_fix', 'and not even to wait for a part: a Direct Service has no extra day');
 
 -- ---------------------------------------------------------------- book my previous expert
 select pg_temp.act_as('c1');
